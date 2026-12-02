@@ -129,7 +129,7 @@ function parseStandings(
     const team = matchTeam(row[1], teamList);
     if (team) {
       // Cols: [num, name, g1wins, g1losses, g2wins, g2losses, ..., totalWins, totalLosses]
-      // Game week pairs start at index 2; last two cols are totals
+      // Per-team game pairs (not calendar weeks) start at index 2; last two cols are totals
       const numGameWeeks = Math.floor((row.length - 4) / 2);
       const weeklyWins: (number | undefined)[] = [];
       for (let g = 0; g < numGameWeeks; g++) {

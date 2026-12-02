@@ -11,7 +11,38 @@ interface MatchesProps {
 }
 
 function Matches({ data, activeTeam, teamList, standings }: MatchesProps) {
-  const standingsMap = Object.fromEntries(standings.map(s => [s.team, s.weeklyWins]));
+  const standingsMap = Object.fromEntries(
+    standings.map(s => [s.team, s.weeklyWins]),
+  );
+
+  const parseTeams = (match: string): [string, string] | null => {
+    const strSplit = match.split(' ');
+    const team_1 = teamList[parseInt(strSplit[0]) - 1];
+    const team_2 = teamList[parseInt(strSplit[2]) - 1];
+    return team_1 && team_2 ? [team_1, team_2] : null;
+  };
+
+  // Standings "GAME N" columns count each team's own games, so byes shift them off the calendar
+  const gameIndexes = new Map<string, number>();
+  const gamesPlayed: Record<string, number> = {};
+  [...data]
+    .sort((a, b) => a.weekIndex - b.weekIndex)
+    .forEach(week =>
+      week.matches.forEach((m, slot) => {
+        parseTeams(m)?.forEach(team => {
+          gameIndexes.set(
+            `${week.weekIndex}-${slot}-${team}`,
+            gamesPlayed[team] ?? 0,
+          );
+          gamesPlayed[team] = (gamesPlayed[team] ?? 0) + 1;
+        });
+      }),
+    );
+
+  const winsFor = (team: string, weekIndex: number, slot: number) => {
+    const game = gameIndexes.get(`${weekIndex}-${slot}-${team}`);
+    return game === undefined ? undefined : standingsMap[team]?.[game];
+  };
 
   // Renders whatever the sheet gives us; date text is unvalidated and may be typo'd
   const renderDate = (date: string) => {
@@ -31,14 +62,13 @@ function Matches({ data, activeTeam, teamList, standings }: MatchesProps) {
   };
 
   // Function to return team names and score from match data
-  const renderTeamNames = (match: string, weekIndex: number) => {
-    if (match) {
-      const strSplit = match.split(' ');
-      const team_1 = teamList[parseInt(strSplit[0]) - 1];
-      const team_2 = teamList[parseInt(strSplit[2]) - 1];
+  const renderTeamNames = (match: string, weekIndex: number, slot: number) => {
+    const teams = match ? parseTeams(match) : null;
+    if (teams) {
+      const [team_1, team_2] = teams;
 
-      const team1Wins = standingsMap[team_1]?.[weekIndex];
-      const team2Wins = standingsMap[team_2]?.[weekIndex];
+      const team1Wins = winsFor(team_1, weekIndex, slot);
+      const team2Wins = winsFor(team_2, weekIndex, slot);
       const hasScore = team1Wins !== undefined && team2Wins !== undefined;
 
       return (
@@ -80,10 +110,10 @@ function Matches({ data, activeTeam, teamList, standings }: MatchesProps) {
           {match.matches.some(Boolean) ? (
             <div className={styles.games}>
               {match.matches.map((m, i) =>
-                renderTeamNames(m, match.weekIndex) ? (
+                renderTeamNames(m, match.weekIndex, i) ? (
                   <div className={styles.game} key={i}>
                     <div className={styles.time}>{GAME_TIMES[i]}</div>
-                    {renderTeamNames(m, match.weekIndex)}
+                    {renderTeamNames(m, match.weekIndex, i)}
                   </div>
                 ) : null,
               )}
